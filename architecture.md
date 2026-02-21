@@ -93,3 +93,8 @@ Responsibilities:
 - Strict schema validation for all inputs
 - Controlled tool execution
 - Graceful handling of LLM failures and timeouts
+
+---
+
+## API Contracts
+(Brief description that API endpoints are defined in README and implemented via FastAPI)
