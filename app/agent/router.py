@@ -1,24 +1,19 @@
 from typing import Dict
+from app.llm.mock import MockLLM
 
 
 class AgentRouter:
     """
-    Deterministic agent decision engine.
-    No LLM usage in Step 1.
+    Agent decision engine using LLM abstraction.
     """
 
-    def decide(self, user_message: str) -> Dict[str, str]:
+    def __init__(self):
+        self.llm = MockLLM()
+
+    def decide(self, session_id: str, user_message: str, session_store) -> Dict[str, str]:
         message = user_message.lower().strip()
 
-        # -------- Intent: Greeting --------
-        if any(word in message for word in ["hello", "hi", "hey"]):
-            return {
-                "intent": "greeting",
-                "response": "Hello! How can I assist you today?",
-                "action": "respond"
-            }
-
-        # -------- Intent: Goodbye / End Call --------
+        # -------- Intent: Goodbye --------
         if any(word in message for word in ["bye", "goodbye", "thanks", "thank you"]):
             return {
                 "intent": "goodbye",
@@ -26,24 +21,19 @@ class AgentRouter:
                 "action": "end_call"
             }
 
-        # -------- Intent: Help / Capability --------
-        if "help" in message or "what can you do" in message:
-            return {
-                "intent": "capabilities",
-                "response": (
-                    "I can help answer questions, take notes, or route your call. "
-                    "How would you like to proceed?"
-                ),
-                "action": "respond"
-            }
+        # -------- All other cases use LLM --------
+        llm_response = self.llm.call(
+            session_id=session_id,
+            prompt=user_message,
+            session_store=session_store
+        )
 
-        # -------- Fallback --------
         return {
-            "intent": "unknown",
-            "response": "I'm sorry, I didn't fully understand that. Could you rephrase?",
+            "intent": "llm_response",
+            "response": llm_response,
             "action": "respond"
         }
 
 
-# Singleton instance used across the app
+# Singleton
 agent_router = AgentRouter()
