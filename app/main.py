@@ -3,11 +3,17 @@ from pydantic import BaseModel
 from typing import List
 from uuid import uuid4
 
+from app.api import sessions
 from app.agent.router import agent_router
 from app.sessions.store import session_store
 
+# -----------------------
+# App Initialization
+# -----------------------
 app = FastAPI(title="Autonomous Voice Agent Backend")
 
+# Register API routers
+app.include_router(sessions.router)
 
 # -----------------------
 # Health Check
@@ -15,7 +21,6 @@ app = FastAPI(title="Autonomous Voice Agent Backend")
 @app.get("/health")
 async def health_check():
     return {"status": "ok"}
-
 
 # -----------------------
 # Request / Response Models
@@ -50,7 +55,6 @@ class SessionResponse(BaseModel):
     status: str
     history: List[SessionState]
 
-
 # -----------------------
 # API Endpoints
 # -----------------------
@@ -58,14 +62,12 @@ class SessionResponse(BaseModel):
 async def start_session(request: StartSessionRequest):
     session_id = str(uuid4())
 
-    # Create session
     session_store.create_session(
         session_id=session_id,
         caller_id=request.caller_id,
         initial_message=request.initial_message
     )
 
-    # Initial agent greeting
     agent_response = "Hello, I am your AI assistant. How can I help you today?"
     session_store.append_message(session_id, "agent", agent_response)
 
@@ -86,31 +88,27 @@ async def send_message(session_id: str, request: MessageRequest):
     if session["status"] != "active":
         raise HTTPException(status_code=400, detail="Session is not active")
 
-    # Store user message
     session_store.append_message(
         session_id=session_id,
         role="user",
         content=request.message
     )
 
-    # Agent decision routing (business logic only)
     decision = agent_router.decide(
-    session_id=session_id,
-    user_message=request.message,
-    session_store=session_store
-)
+        session_id=session_id,
+        user_message=request.message,
+        session_store=session_store
+    )
 
     agent_response = decision["response"]
     action_taken = decision["action"]
 
-    # Store agent response
     session_store.append_message(
         session_id=session_id,
         role="agent",
         content=agent_response
     )
 
-    # End session if agent decides to
     if action_taken == "end_call":
         session_store.end_session(session_id)
 
@@ -141,8 +139,7 @@ async def get_session_logs(session_id: str):
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    # Placeholder for future LLM / tool call logs
     return {
         "session_id": session_id,
-        "llm_calls": []
+        "llm_calls": session.get("llm_calls", [])
     }

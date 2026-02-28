@@ -1,17 +1,31 @@
-from app.llm.base import BaseLLM
+import time
+from typing import Dict
 
 
-class MockLLM(BaseLLM):
-    """
-    Deterministic mock LLM used for development and testing.
-    """
+class MockLLM:
+    def __init__(self, provider_name: str = "mock-llm"):
+        self.provider_name = provider_name
 
     def call(self, session_id: str, prompt: str, session_store) -> str:
-        # Access conversation history if needed
-        session = session_store.get_session(session_id)
-        history_length = len(session["history"]) if session else 0
+        start_time = time.time()
 
-        return (
+        # Simulated LLM processing
+        history = session_store.get_session(session_id)["history"]
+        response = (
             f"I understand your question: '{prompt}'. "
-            f"This is a mock response. (history size: {history_length})"
+            f"This is a mock response. "
+            f"(history size: {len(history)})"
         )
+
+        latency_ms = int((time.time() - start_time) * 1000)
+
+        # Log the LLM call
+        session_store.log_llm_call(
+            session_id=session_id,
+            provider=self.provider_name,
+            prompt=prompt,
+            response=response,
+            latency_ms=latency_ms
+        )
+
+        return response

@@ -1,27 +1,32 @@
-from typing import Dict
+from app.agent.policy import AgentPolicy
 from app.llm.mock import MockLLM
 
 
 class AgentRouter:
     """
-    Agent decision engine using LLM abstraction.
+    Orchestrates agent decision-making and execution.
+    - Policy decides WHAT to do
+    - Router decides HOW to do it
     """
 
     def __init__(self):
+        self.policy = AgentPolicy()
         self.llm = MockLLM()
 
-    def decide(self, session_id: str, user_message: str, session_store) -> Dict[str, str]:
-        message = user_message.lower().strip()
+    def decide(self, session_id: str, user_message: str, session_store) -> dict:
+        # Step 1: Decide intent/action
+        decision = self.policy.decide(user_message)
 
-        # -------- Intent: Goodbye --------
-        if any(word in message for word in ["bye", "goodbye", "thanks", "thank you"]):
+        action = decision["action"]
+
+        # Step 2: Execute based on action
+        if action == "end_call":
             return {
-                "intent": "goodbye",
-                "response": "Thank you for calling. Have a great day!",
+                "response": decision["response"],
                 "action": "end_call"
             }
 
-        # -------- All other cases use LLM --------
+        # Step 3: LLM-backed response
         llm_response = self.llm.call(
             session_id=session_id,
             prompt=user_message,
@@ -29,11 +34,10 @@ class AgentRouter:
         )
 
         return {
-            "intent": "llm_response",
             "response": llm_response,
             "action": "respond"
         }
 
 
-# Singleton
+# Singleton router used by FastAPI
 agent_router = AgentRouter()
